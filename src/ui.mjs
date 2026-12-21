@@ -83,7 +83,7 @@ const say=x=>typeof x==='string'?t(x)||x:x[lang];
 const fail=x=>{E=x||null;$('err').textContent=x?say(x):'';$('err').hidden=!x;if(x)$('err').scrollIntoView({block:'nearest'})};
 const late=h=>document.querySelectorAll('.late').forEach(x=>x.hidden=h);
 async function api(p,b,btn,wait){busy=true;fail();$('live').textContent=t(wait);const f=[...document.querySelectorAll('main button,main input,main select')].filter(x=>!x.disabled);f.forEach(x=>x.disabled=true);btn.classList.add('is-loading');
- try{let r;try{r=await fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json','X-Azion-Token':$('tok').value.trim()},body:JSON.stringify(b||{})})}catch{throw new Fail('network')}
+ try{let r;try{r=await fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Token '+$('tok').value.trim()},body:JSON.stringify(b||{})})}catch{throw new Fail('network')}
   const j=await r.json().catch(()=>null);if(!r.ok||!j)throw new Fail(j?.error||Object.fromEntries(Object.keys(T).map(l=>[l,T[l].badReply+' ('+r.status+')'])));return j}
  finally{busy=false;$('live').textContent='';f.forEach(x=>x.disabled=false);btn.classList.remove('is-loading')}}
 const guard=f=>e=>{e&&e.preventDefault();if(!busy)f().catch(x=>fail(x.text||x.message))};
@@ -100,7 +100,7 @@ function paintIps(){if(!I)return;const [s,d]=I;$('ipt').textContent=s.name[lang]
  const rf=refs(s);rf.querySelectorAll('[data-t]').forEach(x=>x.textContent=t(x.dataset.t));$('ipr').replaceChildren(rf);
  $('ipl').replaceChildren(...[['IPv4',d.ipv4],['IPv6',d.ipv6]].filter(x=>x[1].length).map(x=>{const d=el('div'),p=el('pre',x[1].join('\n'),'azc-code');p.tabIndex=0;p.setAttribute('aria-label',x[0]);d.append(el('h3',x[0]+' ('+N(x[1].length)+')'),p);return d}))}
 async function openIps(s,b){if(b.disabled)return;fail();b.disabled=true;b.classList.add('is-loading');
- try{const r=await fetch('/api/ranges',{method:'POST',headers:{'Content-Type':'application/json','X-Azion-Token':$('tok').value.trim()},body:JSON.stringify({source:s.id})}).catch(()=>{throw new Fail('network')}),j=await r.json().catch(()=>null);if(!r.ok||!j)throw new Fail(j?.error||'badReply');I=[s,j];paintIps();$('ips').showModal()}
+ try{const r=await fetch('/api/ranges',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Token '+$('tok').value.trim()},body:JSON.stringify({source:s.id})}).catch(()=>{throw new Fail('network')}),j=await r.json().catch(()=>null);if(!r.ok||!j)throw new Fail(j?.error||'badReply');I=[s,j];paintIps();$('ips').showModal()}
  catch(e){fail(e.text||e.message)}finally{b.disabled=false;b.classList.remove('is-loading')}}
 $('ipx').innerHTML='<svg class="azc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 $('ipx').onclick=$('ipc').onclick=()=>$('ips').close();$('ips').onclick=e=>{if(e.target===$('ips'))$('ips').close()};

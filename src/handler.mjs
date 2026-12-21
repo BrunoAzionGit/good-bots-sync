@@ -35,8 +35,9 @@ export async function handleRequest(request, { fetchImpl = fetch, pollMs, demoTo
   const fn = Object.hasOwn(ROUTES, pathname) ? ROUTES[pathname] : null;
   if (!fn || request.method !== 'POST') return json(404, { error: text('notFound') });
   if (!['same-origin', null].includes(request.headers.get('Sec-Fetch-Site'))) return json(403, { error: text('crossSite') });
-  // Header próprio: um site de terceiros não consegue enviá-lo sem CORS, que esta app não concede.
-  const token = request.headers.get('X-Azion-Token')?.trim().replace(/^(token|bearer)\s+/i, '') ?? '';
+  // Authorization: um site de terceiros não consegue enviá-lo sem CORS, que esta app não concede.
+  // Headers X-Azion-* não servem: a plataforma os remove antes da Function.
+  const token = request.headers.get('Authorization')?.trim().replace(/^((token|bearer)\s+)+/i, '') ?? '';
   // Só o formato que cabe num header. Quem diz se o token vale é a Azion.
   if (!/^[\x21-\x7e]{8,1000}$/.test(token)) return json(401, { error: text('badToken') });
   if (demoTokens && !demoTokens.includes(token)) return json(401, { error: text('demoToken') });

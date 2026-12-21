@@ -1,0 +1,63 @@
+{
+  "name": "good-bots-sync",
+  "bucket": "",
+  "preset": "javascript",
+  "env": "production",
+  "prefix": "20261221191317",
+  "rotate-prefix": true,
+  "not-first-run": true,
+  "function": [
+    {
+      "id": 117179,
+      "name": "good-bots-sync",
+      "file": "",
+      "args": "azion/args.json",
+      "instance-id": 67036,
+      "instance-name": "",
+      "cache-id": 0
+    }
+  ],
+  "application": {
+    "id": 1797894627,
+    "name": "good-bots-sync"
+  },
+  "domain": {
+    "id": 0,
+    "name": "__DEFAULT__",
+    "domain_name": "",
+    "url": ""
+  },
+  "rt-purge": {
+    "purge_on_publish": true
+  },
+  "origin": null,
+  "rules-engine": {
+    "created": false,
+    "rules": [
+      {
+        "id": 1596727,
+        "name": "Redirect HTTP to HTTPS",
+        "phase": "request"
+      },
+      {
+        "id": 1596726,
+        "name": "Run good-bots-sync",
+        "phase": "request"
+      }
+    ]
+  },
+  "cache-settings": null,
+  "workloads": {
+    "id": 1797896700,
+    "name": "good-bots-sync",
+    "domains": [],
+    "url": "https://0skzkaebcpc.map.azionedge.net",
+    "deployment_id": [
+      {
+        "id": 368329,
+        "name": "good-bots-sync"
+      }
+    ]
+  },
+  "connectors": null
+}

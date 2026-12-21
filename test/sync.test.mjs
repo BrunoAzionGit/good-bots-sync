@@ -42,7 +42,7 @@ function world() {
     return Response.json(k === 'meta' ? { status: 'ok', data: { prefixes: src.meta.map((prefix) => ({ prefix })) } } : { prefixes: src[k].map((ipv4Prefix) => ({ ipv4Prefix })) });
   });
   const call = async (path, body, token = 'demo-token-demo-token') => {
-    const r = await handleRequest(new Request(`http://x/api/${path}`, { method: 'POST', headers: { 'X-Azion-Token': token }, body: JSON.stringify(body) }), { ...demo, pollMs: 1 });
+    const r = await handleRequest(new Request(`http://x/api/${path}`, { method: 'POST', headers: { 'Authorization': token }, body: JSON.stringify(body) }), { ...demo, pollMs: 1 });
     return { status: r.status, ...await r.json() };
   };
   return { src, down, demo, call, writes: () => demo.log.filter((l) => l.method !== 'GET'), list: (n) => demo.db.find((l) => l.name === n || l.id === n) };
@@ -128,7 +128,7 @@ test('v6: grava versão nova, compila e não toca em rascunho aberto', async () 
   const f = await w.call('sync', b, V6); assert.equal(f.status, 502); assert.match(f.error.pt, /build da versão/);
 });
 test('token: formato, recusa da Azion e demo têm mensagens diferentes', async () => {
-  const run = async (token, opt) => { const r = await handleRequest(new Request('http://x/api/lists', { method: 'POST', headers: { 'X-Azion-Token': token } }), opt); return [r.status, (await r.json()).error?.pt]; };
+  const run = async (token, opt) => { const r = await handleRequest(new Request('http://x/api/lists', { method: 'POST', headers: { 'Authorization': token } }), opt); return [r.status, (await r.json()).error?.pt]; };
   const seen = [], up = { fetchImpl: async (u, i) => { seen.push(i.headers.Authorization); return new Response('{}', { status: 401 }); } };
   assert.match((await run('com espaco no meio', up))[1], /sem espaços/); assert.equal(seen.length, 0);
   for (const t of ['azion+abc/def=~123', 'Token azion+abc/def=~123', '  azion+abc/def=~123 ']) assert.match((await run(t, up))[1], /recusou este token/);
@@ -149,7 +149,7 @@ test('menor privilégio: fontes amplas de fora, crescimento retido, outro site r
   assert.ok((await w.call('sync', { ...b, force: true })).applied);
   // Fontes que se sobrepõem não podem ficar retidas para sempre.
   w.src.special = [...w.src.common]; const g = { bots: ['google'], listName: 'G' }; await w.call('sync', g); assert.equal((await w.call('plan', g)).action, 'noop'); assert.ok(!(await w.call('plan', g)).partial);
-  const cross = await handleRequest(new Request('http://x/api/lists', { method: 'POST', headers: { 'X-Azion-Token': 'demo-token-demo-token', 'Sec-Fetch-Site': 'cross-site' } }), w.demo); assert.equal(cross.status, 403);
+  const cross = await handleRequest(new Request('http://x/api/lists', { method: 'POST', headers: { 'Authorization': 'demo-token-demo-token', 'Sec-Fetch-Site': 'cross-site' } }), w.demo); assert.equal(cross.status, 403);
   const page = await handleRequest(new Request('http://x/')), csp = page.headers.get('content-security-policy'); assert.doesNotMatch(csp, /https?:/);
   assert.notEqual(FONTS.sora, FONTS.jetbrains);
   for (const f of ['/sora.woff2', '/jetbrains.woff2']) assert.equal(new TextDecoder().decode((await (await handleRequest(new Request(`http://x${f}`))).arrayBuffer()).slice(0, 4)), 'wOF2');
@@ -173,4 +173,10 @@ test('rate limit: sugere por grupo e só isenta IP da lista com User-Agent do bo
   for (const r of rules) { assert.strictEqual(r.criteria[0][0].argument, Number(s.list.id)); assert.deepEqual(r.criteria[0].map((c) => c.conditional), ['if', 'and']); }
   assert.deepEqual(exception.map((c) => [c.operator, c.conditional]), [['is_not_in_list', 'if'], ['does_not_match', 'or']]); assert.equal(exception[1].argument, 'Google|Bytespider');
   const { limitOf } = await import('../src/ratelimit.mjs'), { GROUPS } = await import('../src/sources.mjs'); for (const g of GROUPS) assert.ok(limitOf(g.id), g.id);
+});
+test('token vai no Authorization, com ou sem prefixo colado, e nunca em X-Azion-*', async () => {
+  const w = world(), go = async (h) => (await handleRequest(new Request('http://x/api/lists', { method: 'POST', headers: h }), w.demo)).status;
+  for (const p of ['Token ', 'Token Token ', 'Token Bearer ']) assert.equal(await go({ Authorization: `${p}demo-token-demo-token` }), 200, p);
+  assert.equal(await go({ 'X-Azion-Token': 'demo-token-demo-token' }), 401);
+  const { APP_JS } = await import('../src/ui.mjs'); assert.doesNotMatch(APP_JS, /X-Azion-/);
 });

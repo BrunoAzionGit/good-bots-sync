@@ -31,6 +31,12 @@ O app serve uma cópia do kit (`src/kit.mjs`), porque a página recebe um token 
 Para atualizar: `npm run kit`, revise o diff e rode os testes. O login do kit fica desligado.
 Tema claro/escuro e idioma (PT, EN, ES) ficam no cabeçalho. Os textos do servidor estão em `src/i18n.mjs` e os da página em `src/ui.mjs`.
 
+## Publicação
+
+No ar em https://0skzkaebcpc.map.azionedge.net (conta 7322u). Para publicar uma nova versão: `npm run deploy`. A propagação pode levar alguns minutos, e nesse tempo a URL alterna entre a versão nova e a antiga.
+
+O token vai no header `Authorization`: a plataforma remove headers `X-Azion-*` antes da Function. Uma regra redireciona HTTP para HTTPS.
+
 ## Segurança
 
 O critério é o menor privilégio: na dúvida, o app não libera.

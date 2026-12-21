@@ -22,9 +22,25 @@ export default {
       rules: {
         request: [
           {
+            // O app recebe um token: nada pode ser servido em HTTP puro.
+            name: 'Redirect HTTP to HTTPS',
+            description: 'Redireciona HTTP para HTTPS',
+            active: true,
+            criteria: [
+              [
+                {
+                  variable: '${uri}',
+                  conditional: 'if',
+                  operator: 'starts_with',
+                  argument: '/'
+                }
+              ]
+            ],
+            behaviors: [{ type: 'redirect_http_to_https' }]
+          },
+          {
             name: 'Run good-bots-sync',
-            description:
-              'Executa a Function em todas as rotas ',
+            description: 'Executa a Function em todas as rotas ',
             active: true,
             criteria: [
               [
