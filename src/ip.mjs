@@ -57,3 +57,9 @@ export function collapse(cidrs) {
 const RESERVED = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.0.2.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/3', '2001:db8::/32'].map(parse);
 const GLOBAL_V6 = parse('2000::/3');
 export const isPublic = (c) => !RESERVED.some((r) => contains(r, c) || contains(c, r)) && (c.v === 4 || contains(GLOBAL_V6, c));
+
+/** Quantos endereços de `next` não estão em `prev`. As duas listas passam por collapse, então não há sobreposição dentro de cada uma. */
+export function uncovered(next, prev) {
+  const size = (c) => 1n << BigInt(BITS[c.v] - c.len), old = collapse(prev);
+  return collapse(next).reduce((sum, c) => old.some((o) => contains(o, c)) ? sum : sum + size(c) - old.reduce((a, o) => contains(c, o) ? a + size(o) : a, 0n), 0n);
+}

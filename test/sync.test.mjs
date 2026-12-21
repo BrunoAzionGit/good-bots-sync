@@ -1,3 +1,4 @@
+import { FONTS } from '../src/kit.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, format, collapse, contains, isPublic } from '../src/ip.mjs';
@@ -31,9 +32,9 @@ test('collapse cobre exatamente os mesmos endereços', () => {
 test('recusa faixas reservadas', () => { for (const x of ['10.1.0.0/16', '0.0.0.0/0', 'fe80::/64', '::/0']) assert.equal(isPublic(parse(x)), false, x); assert.ok(isPublic(parse('66.249.64.0/27'))); });
 
 // Fontes falsas: 60 faixas não adjacentes por fonte.
-const nets = (a, n = 60) => Array.from({ length: n }, (_, i) => `${a}.${i * 2}.0/24`);
+const nets = (a, n = 60, len = 24) => Array.from({ length: n }, (_, i) => `${a}.${i * 2}.0/${len}`);
 function world() {
-  const src = { common: nets('66.249'), special: nets('74.125'), meta: nets('157.240'), byte: nets('110.249', 10) }, down = new Set();
+  const src = { common: nets('66.249', 60, 27), special: nets('74.125', 60, 27), meta: nets('157.240'), byte: nets('110.249', 10) }, down = new Set();
   const demo = createDemo(async (url) => {
     const k = url.includes('common') ? 'common' : url.includes('special') ? 'special' : url.includes('toutiao') ? 'byte' : 'meta';
     if (down.has(k)) return new Response('x', { status: 503 });
@@ -59,14 +60,14 @@ test('prévia não escreve; sync cria, e repetir é noop', async () => {
   const again = await w.call('sync', b); assert.equal(again.action, 'noop'); assert.equal(w.writes().length, 1);
 });
 test('preserva itens manuais, não duplica CIDR e troca a seleção', async () => {
-  const w = world(); w.list(501).items = ['200.147.3.10 #escritorio', '66.249.0.0/24', '66.249.2.0/24 --LT2030-01-01T00:00:00Z', '8.8.4.0/24 #goodbots:meta'];
+  const w = world(); w.list(501).items = ['200.147.3.10 #escritorio', '66.249.0.0/27', '66.249.2.0/27 --LT2030-01-01T00:00:00Z', '8.8.4.0/24 #goodbots:meta'];
   const s = await w.call('sync', { bots: ['google-common'], listId: 501 }); assert.equal(s.status, 200);
-  const it = w.list(501).items; assert.deepEqual(it.slice(0, 3), ['200.147.3.10 #escritorio', '66.249.0.0/24', '66.249.2.0/24 --LT2030-01-01T00:00:00Z']);
-  assert.ok(!it.some((x) => x.startsWith('66.249.0.0/24 #'))); assert.ok(it.includes('66.249.2.0/24 #goodbots:google-common')); assert.ok(!it.some((x) => x.includes(':meta'))); assert.equal(s.counts.removed, 1);
+  const it = w.list(501).items; assert.deepEqual(it.slice(0, 3), ['200.147.3.10 #escritorio', '66.249.0.0/27', '66.249.2.0/27 --LT2030-01-01T00:00:00Z']);
+  assert.ok(!it.some((x) => x.startsWith('66.249.0.0/27 #'))); assert.ok(it.includes('66.249.2.0/27 #goodbots:google-common')); assert.ok(!it.some((x) => x.includes(':meta'))); assert.equal(s.counts.removed, 1);
 });
 test('fonte fora do ar mantém os itens dela e atualiza as outras', async () => {
   const w = world(), b = { bots: ['google-common', 'meta'], listName: 'L' }; await w.call('sync', b);
-  w.down.add('meta'); w.src.common.push('66.249.200.0/24');
+  w.down.add('meta'); w.src.common.push('66.249.200.0/27');
   const s = await w.call('sync', b); assert.ok(s.partial && s.applied); assert.equal(s.counts.added, 1); assert.equal(s.counts.removed, 0);
   assert.equal(w.list('L').items.filter((x) => x.endsWith(':meta')).length, 60);
   w.down.add('common'); assert.equal((await w.call('sync', b)).status, 502);
@@ -84,7 +85,7 @@ test('recusa prévia vencida, lista errada, token e entradas inválidas', async 
   assert.deepEqual((await w.call('lists', {})).lists.map((l) => l.id), [501]); assert.equal(w.writes().length, 0);
 });
 test('fonte com faixa perigosa, curta ou malformada vira erro', async () => {
-  const s = SOURCES.filter((x) => x.id === 'google-common'), run = async (extra, n) => (await collect(s, async () => Response.json({ prefixes: [...nets('66.249', n), ...extra].map((ipv4Prefix) => ({ ipv4Prefix })) })))[0].error?.pt;
+  const s = SOURCES.filter((x) => x.id === 'google-common'), run = async (extra, n) => (await collect(s, async () => Response.json({ prefixes: [...nets('66.249', n, 27), ...extra].map((ipv4Prefix) => ({ ipv4Prefix })) })))[0].error?.pt;
   assert.equal(await run([]), undefined);
   for (const x of ['0.0.0.0/0', '10.0.0.0/24', '66.0.0.0/8', 'lixo']) assert.ok(await run([x]), x);
   assert.match(await run([], 3), /só 3/);
@@ -133,9 +134,43 @@ test('token: formato, recusa da Azion e demo têm mensagens diferentes', async (
   for (const t of ['azion+abc/def=~123', 'Token azion+abc/def=~123', '  azion+abc/def=~123 ']) assert.match((await run(t, up))[1], /recusou este token/);
   assert.ok(seen.every((a) => a === 'Token azion+abc/def=~123')); assert.match((await run('azionabcdef123', createDemo()))[1], /modo demo/);
 });
-test('IPs por fonte e links de referência', async () => {
-  const w = world(), get = async (id) => { const r = await handleRequest(new Request(`http://x/api/ranges?source=${id}`), w.demo); return [r.status, await r.json()]; };
-  const [st, b] = await get('bytespider'); assert.equal(st, 200); assert.equal(b.published, 10); assert.equal(b.ipv4[0], '110.249.0.0/24'); assert.deepEqual(b.ipv6, []);
-  assert.equal((await get('nada'))[0], 400); w.down.add('meta'); assert.equal((await get('meta'))[0], 502); assert.equal(w.demo.log.length, 0);
-  for (const s of SOURCES) { assert.ok(s.refs.length, s.id); assert.equal(s.refs.some((r) => r.kind === 'docs'), s.official, s.id); for (const r of s.refs) assert.match(r.url, /^https:/); }
+test('IPs por fonte exigem token, e toda fonte tem documentação oficial', async () => {
+  const w = world(), get = (source, token) => w.call('ranges', { source }, token);
+  const b = await get('bytespider'); assert.equal(b.status, 200); assert.equal(b.published, 10); assert.equal(b.ipv4[0], '110.249.0.0/24'); assert.deepEqual(b.ipv6, []);
+  assert.equal((await get('bytespider', 'x'.repeat(30))).status, 401); assert.equal((await handleRequest(new Request('http://x/api/ranges?source=meta'), w.demo)).status, 404);
+  assert.equal((await get('nada')).status, 400); w.down.add('meta'); assert.equal((await get('meta')).status, 502);
+  for (const s of SOURCES) { assert.ok(s.refs.some((r) => r.kind === 'docs'), s.id); for (const r of s.refs) assert.match(r.url, /^https:/); }
+});
+test('menor privilégio: fontes amplas de fora, crescimento retido, outro site recusado', async () => {
+  for (const id of ['google-user-content', 'tiktok-network']) assert.throws(() => resolve([id]));
+  const w = world(), b = { bots: ['meta'], listName: 'L' }; await w.call('sync', b);
+  w.src.meta.push('31.0.0.0/16'); const p = await w.call('sync', b);
+  assert.equal(p.sources[0].status, 'held'); assert.match(p.sources[0].message.pt, /426% a mais de endereços IPv4/); assert.equal(p.action, 'noop');
+  assert.ok((await w.call('sync', { ...b, force: true })).applied);
+  // Fontes que se sobrepõem não podem ficar retidas para sempre.
+  w.src.special = [...w.src.common]; const g = { bots: ['google'], listName: 'G' }; await w.call('sync', g); assert.equal((await w.call('plan', g)).action, 'noop'); assert.ok(!(await w.call('plan', g)).partial);
+  const cross = await handleRequest(new Request('http://x/api/lists', { method: 'POST', headers: { 'X-Azion-Token': 'demo-token-demo-token', 'Sec-Fetch-Site': 'cross-site' } }), w.demo); assert.equal(cross.status, 403);
+  const page = await handleRequest(new Request('http://x/')), csp = page.headers.get('content-security-policy'); assert.doesNotMatch(csp, /https?:/);
+  assert.notEqual(FONTS.sora, FONTS.jetbrains);
+  for (const f of ['/sora.woff2', '/jetbrains.woff2']) assert.equal(new TextDecoder().decode((await (await handleRequest(new Request(`http://x${f}`))).arrayBuffer()).slice(0, 4)), 'wOF2');
+});
+test('identifica a versão com token que só lê Network Lists', async () => {
+  const c = await connect('t', async (u) => new Response('{}', { status: u.includes('/iam/') || u.includes('applications') ? 403 : u.includes('/v6/') ? 200 : 400 }));
+  assert.deepEqual([c.account.version, c.account.detected], ['v6', true]);
+});
+test('Merchant Center junta as duas listas oficiais, sem repetir', async () => {
+  assert.deepEqual(resolve(['google', 'google-merchant']).map((s) => s.id), ['google-merchant']);
+  assert.deepEqual(resolve(['google-merchant', 'google-fetchers']).map((s) => s.id), ['google-merchant', 'google-fetchers']);
+  const w = world(); await w.call('sync', { bots: ['google'], listName: 'M' }); const before = w.list('M').items.length;
+  const s = await w.call('sync', { bots: ['google-merchant'], listName: 'M' }); assert.equal(s.status, 200);
+  assert.deepEqual([before, s.counts.after, s.counts.added, s.counts.removed], [120, 120, 0, 0]); assert.ok(w.list('M').items.every((x) => x.endsWith('#goodbots:google-merchant')));
+  w.down.add('special'); const p = await w.call('plan', { bots: ['google-merchant'], listName: 'M' }); assert.equal(p.status, 502); assert.equal(w.list('M').items.length, 120);
+});
+test('rate limit: sugere por grupo e só isenta IP da lista com User-Agent do bot', async () => {
+  const w = world(), b = { bots: ['google-merchant', 'bytespider'], listName: 'R' };
+  const p = await w.call('plan', b); assert.deepEqual(p.rateLimit.limits.map((l) => [l.id, l.rate, l.burst]), [['google', 20, 40], ['tiktok', 2, 5]]); assert.equal(p.rateLimit.rules, null);
+  const s = await w.call('sync', b), { rules, exception } = s.rateLimit; assert.equal(rules.length, 2);
+  for (const r of rules) { assert.strictEqual(r.criteria[0][0].argument, Number(s.list.id)); assert.deepEqual(r.criteria[0].map((c) => c.conditional), ['if', 'and']); }
+  assert.deepEqual(exception.map((c) => [c.operator, c.conditional]), [['is_not_in_list', 'if'], ['does_not_match', 'or']]); assert.equal(exception[1].argument, 'Google|Bytespider');
+  const { limitOf } = await import('../src/ratelimit.mjs'), { GROUPS } = await import('../src/sources.mjs'); for (const g of GROUPS) assert.ok(limitOf(g.id), g.id);
 });

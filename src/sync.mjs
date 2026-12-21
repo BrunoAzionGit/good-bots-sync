@@ -2,10 +2,11 @@
 // Cada item criado aqui leva o comentário "#goodbots:<fonte>". Só itens com essa marca são alterados ou removidos.
 import { AppError, LANGS, text } from './i18n.mjs';
 import { maintained } from './azion.mjs';
-import { parse, format, contains } from './ip.mjs';
-import { resolve, collect } from './sources.mjs';
+import { rateLimit } from './ratelimit.mjs';
+import { parse, format, contains, uncovered } from './ip.mjs';
+import { GROUPS, resolve, collect } from './sources.mjs';
 
-const TAG = /#goodbots:([a-z0-9-]+)\s*$/, MAX_ITEMS = 20_000, MAX_LOSS = 0.5;
+const TAG = /#goodbots:([a-z0-9-]+)\s*$/, MAX_ITEMS = 20_000, MAX_LOSS = 0.5, MAX_GROWTH = 25n; // % de endereços novos por família
 const address = (item) => item.split(/\s/)[0];
 const sample = (a) => a.slice(0, 200);
 
@@ -41,6 +42,7 @@ export async function build(az, input, fetchImpl) {
   }
   // Um item manual sem vencimento já cobre o mesmo CIDR: não duplica.
   const taken = new Set(manual.filter((i) => !/\s--LT/.test(i)).map((i) => parse(address(i))).filter(Boolean).map(format));
+  const covered = list.items.filter((i) => !/\s--LT/.test(i)).map((i) => parse(address(i))).filter(Boolean);
   const managed = [], report = [];
   for (const f of fetched) {
     const before = old.get(f.id) ?? [];
@@ -49,6 +51,12 @@ export async function build(az, input, fetchImpl) {
     else if (before.length && !input.force) {
       const lost = before.map((i) => parse(address(i))).filter((c) => !c || !f.cidrs.some((n) => contains(n, c))).length;
       if (lost / before.length > MAX_LOSS) { status = 'held'; message = text('held', { lost, total: before.length }); }
+      // Numa allowlist, crescer é o lado perigoso: uma fonte comprometida ou um anúncio BGP indevido liberaria tráfego.
+      const mine = before.map((i) => parse(address(i))).filter(Boolean);
+      for (const v of [4, 6]) {
+        const of = (l) => l.filter((c) => c.v === v), more = uncovered(of(f.cidrs), of(covered)), base = uncovered(of(mine), []);
+        if (more * 100n > base * MAX_GROWTH) { status = 'held'; message = text('grew', { family: `IPv${v}`, pct: base ? `${more * 100n / base}%` : '∞' }); }
+      }
     }
     const items = status === 'ok' ? f.cidrs.map((c) => `${format(c)} #goodbots:${f.id}`) : before;
     for (const item of items) { const a = address(item); if (!taken.has(a)) { taken.add(a); managed.push(item); } }
@@ -62,7 +70,8 @@ export async function build(az, input, fetchImpl) {
   const added = [...b].filter((x) => !a.has(x)), removed = [...a].filter((x) => !b.has(x));
   const wasSet = new Set(was), changed = was.length !== managed.length || managed.some((i) => !wasSet.has(i));
   const fingerprint = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([list.id, list.name, items]))))].map((x) => x.toString(16).padStart(2, '0')).join('');
-  const plan = { account: az.account, list: { id: list.id, name: list.name }, action: list.id == null ? 'create' : changed ? 'update' : 'noop', partial: report.some((r) => r.status !== 'ok'), sources: report,
+  const groups = GROUPS.filter((g) => g.sources.some((x) => report.some((r) => r.id === x.id)));
+  const plan = { account: az.account, rateLimit: rateLimit(groups, list.id), list: { id: list.id, name: list.name }, action: list.id == null ? 'create' : changed ? 'update' : 'noop', partial: report.some((r) => r.status !== 'ok'), sources: report,
     counts: { before: list.items.length, after: items.length, manual: manual.length, added: added.length, removed: removed.length }, added: sample(added), removed: sample(removed), fingerprint };
   return { plan, items, managed };
 }
@@ -77,5 +86,5 @@ export async function sync(az, input, fetchImpl) {
   const stored = new Set(saved.items);
   const missing = managed.filter((i) => !stored.has(i)).length;
   if (missing) throw new AppError(502, 'notStored', { id: saved.id, n: missing });
-  return { ...p, list: { id: saved.id, name: saved.name, versionId: saved.version_id, versionState: saved.version_state }, applied: true };
+  return { ...p, rateLimit: rateLimit(p.rateLimit.limits, saved.id), list: { id: saved.id, name: saved.name, versionId: saved.version_id, versionState: saved.version_state }, applied: true };
 }

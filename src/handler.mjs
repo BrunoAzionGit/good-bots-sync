@@ -3,38 +3,38 @@ import { text } from './i18n.mjs';
 import { catalog, ranges } from './sources.mjs';
 import { plan, sync } from './sync.mjs';
 import { PAGE, APP_CSS, APP_JS } from './ui.mjs';
-import { KIT_CSS, KIT_JS } from './kit.mjs';
+import { KIT_CSS, KIT_JS, FONTS } from './kit.mjs';
 
-const SEC = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' };
-const json = (status, body, extra) => new Response(JSON.stringify(body), { status, headers: { ...SEC, ...extra, 'Content-Type': 'application/json; charset=utf-8' } });
-// Só o Google Fonts vem de fora (Sora e JetBrains Mono, pedidas pelo CSS do kit). Nenhum script externo ou inline.
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+const SEC = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
+  'Strict-Transport-Security': 'max-age=31536000', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), geolocation=(), microphone=(), payment=(), usb=()' };
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { ...SEC, 'Content-Type': 'application/json; charset=utf-8' } });
+// Nada vem de fora: scripts, estilos e fontes são servidos por este app, e não há script inline.
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 // ?v= muda com o conteúdo: depois de um deploy, a página nova nunca usa script ou CSS antigo do cache.
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
-const VERSION = hash(APP_CSS + APP_JS + KIT_CSS + KIT_JS);
+const VERSION = hash(APP_CSS + APP_JS + KIT_CSS + KIT_JS + Object.values(FONTS).join());
 const FILES = {
-  '/': ['text/html', PAGE.replace(/(\/(?:app|kit)\.(?:css|js))"/g, `$1?v=${VERSION}"`)], '/app.css': ['text/css', APP_CSS, true], '/app.js': ['text/javascript', APP_JS, true],
+  '/': ['text/html', PAGE.replace(/(\/(?:app|kit)\.(?:css|js))"/g, `$1?v=${VERSION}"`)], '/app.css': ['text/css', APP_CSS.replaceAll('.woff2)', `.woff2?v=${VERSION})`), true], '/app.js': ['text/javascript', APP_JS, true],
   '/kit.css': ['text/css', KIT_CSS, true], '/kit.js': ['text/javascript', KIT_JS, true],
+  ...Object.fromEntries(Object.entries(FONTS).map(([k, b64]) => [`/${k}.woff2`, ['font/woff2', Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), true]])),
 };
 const ROUTES = {
   '/api/lists': async (az) => ({ account: az.account, lists: (await az.lists()).filter((l) => l.type === 'ip_cidr'), groups: catalog() }),
+  '/api/ranges': (az, b, f) => ranges(b.source, f),
   '/api/plan': plan,
   '/api/sync': sync,
 };
 
 export async function handleRequest(request, { fetchImpl = fetch, pollMs, demoTokens } = {}) {
-  const { pathname, searchParams } = new URL(request.url);
+  const { pathname } = new URL(request.url);
   if (request.method === 'GET' && Object.hasOwn(FILES, pathname)) {
     const [type, body, cache] = FILES[pathname];
-    return new Response(body, { headers: { ...SEC, 'Content-Type': `${type}; charset=utf-8`, 'Content-Security-Policy': CSP, ...(cache && { 'Cache-Control': 'max-age=300' }) } });
+    return new Response(body, { headers: { ...SEC, 'Content-Type': type.startsWith('font') ? type : `${type}; charset=utf-8`, 'Content-Security-Policy': CSP, ...(cache && { 'Cache-Control': 'max-age=300' }) } });
   }
   if (request.method === 'GET' && pathname === '/health') return json(200, { ok: true });
-  if (request.method === 'GET' && pathname === '/api/ranges') {
-    try { return json(200, await ranges(searchParams.get('source'), fetchImpl), { 'Cache-Control': 'max-age=300' }); }
-    catch (e) { return json(e.status ?? 502, { error: e.i18n ?? text('raw', { x: e.message }) }); }
-  }
   const fn = Object.hasOwn(ROUTES, pathname) ? ROUTES[pathname] : null;
   if (!fn || request.method !== 'POST') return json(404, { error: text('notFound') });
+  if (!['same-origin', null].includes(request.headers.get('Sec-Fetch-Site'))) return json(403, { error: text('crossSite') });
   // Header próprio: um site de terceiros não consegue enviá-lo sem CORS, que esta app não concede.
   const token = request.headers.get('X-Azion-Token')?.trim().replace(/^(token|bearer)\s+/i, '') ?? '';
   // Só o formato que cabe num header. Quem diz se o token vale é a Azion.

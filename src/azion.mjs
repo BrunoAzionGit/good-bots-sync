@@ -12,10 +12,12 @@ export async function connect(token, fetchImpl = fetch, { pollMs = 1500 } = {}) 
     try { json = t ? JSON.parse(t) : null; } catch { /* corpo não JSON */ }
     return { ok: r.ok, status: r.status, json, text: t };
   };
-  const probe = (v) => raw(v, 'GET', '/workspace/applications?page_size=1').catch(() => ({ ok: false, status: 0 }));
-  const [p4, p6, acc] = await Promise.all([probe('v4'), probe('v6'), raw('v4', 'GET', '/iam/account').catch(() => null)]);
+  const probe = (v, path = '/workspace/applications') => raw(v, 'GET', `${path}?page_size=1`).catch(() => ({ ok: false, status: 0 }));
+  let [p4, p6, acc] = await Promise.all([probe('v4'), probe('v6'), raw('v4', 'GET', '/iam/account').catch(() => null)]);
   if (p4.status === 401 && p6.status === 401) throw new AppError(401, 'rejectedToken');
-  // Se nenhuma responder (ex.: token sem leitura de Applications), fica a v4, marcada como presumida.
+  // Token de menor privilégio pode não ler Applications: decide pela própria rota de Network Lists.
+  if (!p4.ok && !p6.ok) [p4, p6] = await Promise.all([probe('v4', LISTS), probe('v6', LISTS)]);
+  // Se nem assim uma delas responder, fica a v4, marcada como presumida.
   const version = p6.ok && !p4.ok ? 'v6' : 'v4', detected = p4.ok !== p6.ok;
   const a = acc?.ok ? acc.json?.data ?? acc.json : null;
   const account = { clientId: a?.client_id ?? null, name: a?.name ?? null, version, detected };
