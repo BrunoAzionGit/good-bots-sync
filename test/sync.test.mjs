@@ -91,7 +91,7 @@ test('fonte com faixa perigosa, curta ou malformada vira erro', async () => {
 });
 test('serve a página e os arquivos dela, sem script inline ou externo', async () => {
   const get = (p) => handleRequest(new Request(`http://x${p}`)), r = await get('/'), html = await r.text();
-  const refs = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]); assert.equal(refs.length, 4);
+  const refs = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]); assert.equal(refs.length, 4); assert.ok(refs.every((p) => /\?v=\w+$/.test(p)), refs.join());
   for (const p of refs) assert.equal((await get(p)).status, 200, p);
   assert.match(html, /A Azion não se responsabiliza/); assert.doesNotMatch(html, /<script(?! src="\/)|<style| style=/); assert.doesNotMatch(r.headers.get('content-security-policy'), /unsafe/);
   new Function(await (await get('/app.js')).text()); assert.equal((await get('/nada')).status, 404);

@@ -9,8 +9,11 @@ const SEC = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 
 const json = (status, body, extra) => new Response(JSON.stringify(body), { status, headers: { ...SEC, ...extra, 'Content-Type': 'application/json; charset=utf-8' } });
 // Só o Google Fonts vem de fora (Sora e JetBrains Mono, pedidas pelo CSS do kit). Nenhum script externo ou inline.
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+// ?v= muda com o conteúdo: depois de um deploy, a página nova nunca usa script ou CSS antigo do cache.
+const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+const VERSION = hash(APP_CSS + APP_JS + KIT_CSS + KIT_JS);
 const FILES = {
-  '/': ['text/html', PAGE], '/app.css': ['text/css', APP_CSS, true], '/app.js': ['text/javascript', APP_JS, true],
+  '/': ['text/html', PAGE.replace(/(\/(?:app|kit)\.(?:css|js))"/g, `$1?v=${VERSION}"`)], '/app.css': ['text/css', APP_CSS, true], '/app.js': ['text/javascript', APP_JS, true],
   '/kit.css': ['text/css', KIT_CSS, true], '/kit.js': ['text/javascript', KIT_JS, true],
 };
 const ROUTES = {
