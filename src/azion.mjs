@@ -14,7 +14,7 @@ export async function connect(token, fetchImpl = fetch, { pollMs = 1500 } = {}) 
   };
   const probe = (v) => raw(v, 'GET', '/workspace/applications?page_size=1').catch(() => ({ ok: false, status: 0 }));
   const [p4, p6, acc] = await Promise.all([probe('v4'), probe('v6'), raw('v4', 'GET', '/iam/account').catch(() => null)]);
-  if (p4.status === 401 && p6.status === 401) throw new AppError(401, 'badToken');
+  if (p4.status === 401 && p6.status === 401) throw new AppError(401, 'rejectedToken');
   // Se nenhuma responder (ex.: token sem leitura de Applications), fica a v4, marcada como presumida.
   const version = p6.ok && !p4.ok ? 'v6' : 'v4', detected = p4.ok !== p6.ok;
   const a = acc?.ok ? acc.json?.data ?? acc.json : null;

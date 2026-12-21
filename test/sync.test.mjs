@@ -126,3 +126,10 @@ test('v6: grava versão nova, compila e não toca em rascunho aberto', async () 
   l.version_state = 'ready'; w.src.meta.push('31.13.30.0/24'); w.demo.failBuild = true;
   const f = await w.call('sync', b, V6); assert.equal(f.status, 502); assert.match(f.error.pt, /build da versão/);
 });
+test('token: formato, recusa da Azion e demo têm mensagens diferentes', async () => {
+  const run = async (token, opt) => { const r = await handleRequest(new Request('http://x/api/lists', { method: 'POST', headers: { 'X-Azion-Token': token } }), opt); return [r.status, (await r.json()).error?.pt]; };
+  const seen = [], up = { fetchImpl: async (u, i) => { seen.push(i.headers.Authorization); return new Response('{}', { status: 401 }); } };
+  assert.match((await run('com espaco no meio', up))[1], /sem espaços/); assert.equal(seen.length, 0);
+  for (const t of ['azion+abc/def=~123', 'Token azion+abc/def=~123', '  azion+abc/def=~123 ']) assert.match((await run(t, up))[1], /recusou este token/);
+  assert.ok(seen.every((a) => a === 'Token azion+abc/def=~123')); assert.match((await run('azionabcdef123', createDemo()))[1], /modo demo/);
+});

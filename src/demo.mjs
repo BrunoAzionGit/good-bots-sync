@@ -8,7 +8,7 @@ export function createDemo(realFetch = fetch) {
   const db6 = [{ id: 701, name: 'Lista v6', type: 'ip_cidr', vendor: null, last_editor: 'demo', items: ['200.147.3.10 #escritorio'], version_id: 'V0', version_state: 'ready' }];
   const log = []; let seq = 0;
   const R = (s, b) => new Response(JSON.stringify(b), { status: s });
-  const demo = { db: { find: (f) => db.find(f) ?? db6.find(f) }, log, failBuild: false };
+  const demo = { db: { find: (f) => db.find(f) ?? db6.find(f) }, log, failBuild: false, demoTokens: ['demo-token-demo-token', 'demo-token-v6-demo-token'] };
   demo.fetchImpl = async (url, init = {}) => {
     const u = new URL(url);
     if (u.host !== 'api.azion.com') return realFetch(url, init);

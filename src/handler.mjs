@@ -19,7 +19,7 @@ const ROUTES = {
   '/api/sync': sync,
 };
 
-export async function handleRequest(request, { fetchImpl = fetch, pollMs } = {}) {
+export async function handleRequest(request, { fetchImpl = fetch, pollMs, demoTokens } = {}) {
   const { pathname } = new URL(request.url);
   if (request.method === 'GET' && Object.hasOwn(FILES, pathname)) {
     const [type, body, cache] = FILES[pathname];
@@ -29,8 +29,10 @@ export async function handleRequest(request, { fetchImpl = fetch, pollMs } = {})
   const fn = Object.hasOwn(ROUTES, pathname) ? ROUTES[pathname] : null;
   if (!fn || request.method !== 'POST') return json(404, { error: text('notFound') });
   // Header próprio: um site de terceiros não consegue enviá-lo sem CORS, que esta app não concede.
-  const token = request.headers.get('X-Azion-Token')?.trim() ?? '';
-  if (!/^[\w.-]{20,200}$/.test(token)) return json(401, { error: text('badToken') });
+  const token = request.headers.get('X-Azion-Token')?.trim().replace(/^(token|bearer)\s+/i, '') ?? '';
+  // Só o formato que cabe num header. Quem diz se o token vale é a Azion.
+  if (!/^[\x21-\x7e]{8,1000}$/.test(token)) return json(401, { error: text('badToken') });
+  if (demoTokens && !demoTokens.includes(token)) return json(401, { error: text('demoToken') });
   try {
     const raw = await request.text();
     if (raw.length > 10_000) return json(413, { error: text('tooLarge') });
