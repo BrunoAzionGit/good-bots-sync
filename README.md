@@ -4,7 +4,7 @@ Busca os IPs publicados de Google, Meta e TikTok/ByteDance e mantém uma Network
 Roda como página (local ou Azion Function) e como CLI, para agendar. Sem dependências, Node 21+.
 
 ```bash
-npm run dev:demo   # http://localhost:8798, Azion simulada, token "demo-token-demo-token" (v4) ou "demo-token-v6-demo-token"
+npm run dev:demo   # http://localhost:8799, Azion simulada, token "demo-token-demo-token" (v4) ou "demo-token-v6-demo-token"
 npm run dev        # http://localhost:8798, conta real, token digitado na página
 npm test
 ```
@@ -29,6 +29,20 @@ Usa o [Azion Community Kit v1](https://community.azion.app/components): cabeçal
 O app serve uma cópia do kit (`src/kit.mjs`), porque a página recebe um token e não deve executar script de outro domínio.
 Para atualizar: `npm run kit`, revise o diff e rode os testes. O login do kit fica desligado.
 Tema claro/escuro e idioma (PT, EN, ES) ficam no cabeçalho. Os textos do servidor estão em `src/i18n.mjs` e os da página em `src/ui.mjs`.
+
+## Referências
+
+| Fonte | Documentação oficial | Dados |
+|---|---|---|
+| `google-common` | [Common crawlers](https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers) | [common-crawlers.json](https://developers.google.com/static/crawling/ipranges/common-crawlers.json) |
+| `google-special` | [Special-case crawlers](https://developers.google.com/crawling/docs/crawlers-fetchers/google-special-case-crawlers) | [special-crawlers.json](https://developers.google.com/static/crawling/ipranges/special-crawlers.json) |
+| `google-fetchers` | [User-triggered fetchers](https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers) | [user-triggered-fetchers-google.json](https://developers.google.com/static/crawling/ipranges/user-triggered-fetchers-google.json) |
+| `google-user-content` | [User-triggered fetchers](https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers) | [user-triggered-fetchers.json](https://developers.google.com/static/crawling/ipranges/user-triggered-fetchers.json) |
+| `meta` | [Meta Web Crawlers](https://developers.facebook.com/documentation/sharing/webmasters/web-crawlers) | [AS32934](https://stat.ripe.net/AS32934) |
+| `bytespider` | [About Bytespider](https://zhanzhang.toutiao.com/docs/intro/26899) (em chinês) | a mesma página |
+| `tiktok-network` | não há | [AS396986](https://stat.ripe.net/AS396986), [AS138699](https://stat.ripe.net/AS138699) |
+
+Os IPs de cada fonte aparecem na página, em **Ver IPs**, e em `GET /api/ranges?source=<id>`, que não pede token porque os dados são públicos.
 
 ## Como o sync funciona
 
@@ -66,3 +80,13 @@ Para rodar todo dia pelo GitHub Actions, crie no repositório o secret `GOOD_BOT
 ## Na regra de firewall
 
 A lista não faz nada até uma regra usá-la no critério *Network*. IP de bot não garante requisição legítima: prefira usar a lista para isentar de rate limit ou Bot Manager, combinada com o User-Agent, e não para pular o WAF.
+
+## Isenção de responsabilidade
+
+Este app é mantido pela comunidade, não pela Azion, e não tem suporte da Azion. Ele é oferecido como está, sem garantias.
+
+As faixas de IP vêm de fontes públicas de terceiros. Elas podem mudar, estar incompletas ou conter erros, e estar na lista não garante que uma requisição seja legítima.
+
+Revise a prévia antes de sincronizar. O uso da lista e os efeitos na sua conta são de sua responsabilidade. A Azion não se responsabiliza por bloqueios, liberações indevidas, indisponibilidade ou outros danos decorrentes do uso deste app.
+
+Google, Meta, TikTok e ByteDance são marcas de seus donos. Este app não tem vínculo com essas empresas nem é endossado por elas.

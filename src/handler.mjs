@@ -1,12 +1,12 @@
 import { connect } from './azion.mjs';
 import { text } from './i18n.mjs';
-import { catalog } from './sources.mjs';
+import { catalog, ranges } from './sources.mjs';
 import { plan, sync } from './sync.mjs';
 import { PAGE, APP_CSS, APP_JS } from './ui.mjs';
 import { KIT_CSS, KIT_JS } from './kit.mjs';
 
 const SEC = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' };
-const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { ...SEC, 'Content-Type': 'application/json; charset=utf-8' } });
+const json = (status, body, extra) => new Response(JSON.stringify(body), { status, headers: { ...SEC, ...extra, 'Content-Type': 'application/json; charset=utf-8' } });
 // Só o Google Fonts vem de fora (Sora e JetBrains Mono, pedidas pelo CSS do kit). Nenhum script externo ou inline.
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 const FILES = {
@@ -20,12 +20,16 @@ const ROUTES = {
 };
 
 export async function handleRequest(request, { fetchImpl = fetch, pollMs, demoTokens } = {}) {
-  const { pathname } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
   if (request.method === 'GET' && Object.hasOwn(FILES, pathname)) {
     const [type, body, cache] = FILES[pathname];
     return new Response(body, { headers: { ...SEC, 'Content-Type': `${type}; charset=utf-8`, 'Content-Security-Policy': CSP, ...(cache && { 'Cache-Control': 'max-age=300' }) } });
   }
   if (request.method === 'GET' && pathname === '/health') return json(200, { ok: true });
+  if (request.method === 'GET' && pathname === '/api/ranges') {
+    try { return json(200, await ranges(searchParams.get('source'), fetchImpl), { 'Cache-Control': 'max-age=300' }); }
+    catch (e) { return json(e.status ?? 502, { error: e.i18n ?? text('raw', { x: e.message }) }); }
+  }
   const fn = Object.hasOwn(ROUTES, pathname) ? ROUTES[pathname] : null;
   if (!fn || request.method !== 'POST') return json(404, { error: text('notFound') });
   // Header próprio: um site de terceiros não consegue enviá-lo sem CORS, que esta app não concede.

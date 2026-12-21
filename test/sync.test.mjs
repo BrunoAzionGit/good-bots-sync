@@ -93,7 +93,7 @@ test('serve a página e os arquivos dela, sem script inline ou externo', async (
   const get = (p) => handleRequest(new Request(`http://x${p}`)), r = await get('/'), html = await r.text();
   const refs = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]); assert.equal(refs.length, 4);
   for (const p of refs) assert.equal((await get(p)).status, 200, p);
-  assert.doesNotMatch(html, /<script(?! src="\/)|<style| style=/); assert.doesNotMatch(r.headers.get('content-security-policy'), /unsafe/);
+  assert.match(html, /A Azion não se responsabiliza/); assert.doesNotMatch(html, /<script(?! src="\/)|<style| style=/); assert.doesNotMatch(r.headers.get('content-security-policy'), /unsafe/);
   new Function(await (await get('/app.js')).text()); assert.equal((await get('/nada')).status, 404);
 });
 test('todo texto existe nos três idiomas', async () => {
@@ -132,4 +132,10 @@ test('token: formato, recusa da Azion e demo têm mensagens diferentes', async (
   assert.match((await run('com espaco no meio', up))[1], /sem espaços/); assert.equal(seen.length, 0);
   for (const t of ['azion+abc/def=~123', 'Token azion+abc/def=~123', '  azion+abc/def=~123 ']) assert.match((await run(t, up))[1], /recusou este token/);
   assert.ok(seen.every((a) => a === 'Token azion+abc/def=~123')); assert.match((await run('azionabcdef123', createDemo()))[1], /modo demo/);
+});
+test('IPs por fonte e links de referência', async () => {
+  const w = world(), get = async (id) => { const r = await handleRequest(new Request(`http://x/api/ranges?source=${id}`), w.demo); return [r.status, await r.json()]; };
+  const [st, b] = await get('bytespider'); assert.equal(st, 200); assert.equal(b.published, 10); assert.equal(b.ipv4[0], '110.249.0.0/24'); assert.deepEqual(b.ipv6, []);
+  assert.equal((await get('nada'))[0], 400); w.down.add('meta'); assert.equal((await get('meta'))[0], 502); assert.equal(w.demo.log.length, 0);
+  for (const s of SOURCES) { assert.ok(s.refs.length, s.id); assert.equal(s.refs.some((r) => r.kind === 'docs'), s.official, s.id); for (const r of s.refs) assert.match(r.url, /^https:/); }
 });
