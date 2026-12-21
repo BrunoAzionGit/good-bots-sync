@@ -1,0 +1,23 @@
+# O agendamento só roda com a variável GOOD_BOTS_ENABLED=true e o secret GOOD_BOTS_AZION_TOKEN no repositório.
+name: Good Bots Sync
+on:
+  schedule:
+    - cron: '17 6 * * *' # diário, 06:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: good-bots-sync
+jobs:
+  sync:
+    if: vars.GOOD_BOTS_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node cli.mjs --bots "$BOTS" --list "$LIST" --apply
+        env:
+          AZION_TOKEN: ${{ secrets.GOOD_BOTS_AZION_TOKEN }}
+          BOTS: ${{ vars.GOOD_BOTS || 'google,meta,tiktok' }}
+          LIST: ${{ vars.GOOD_BOTS_LIST || 'Good Bots' }}

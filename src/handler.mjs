@@ -1,0 +1,44 @@
+import { connect } from './azion.mjs';
+import { text } from './i18n.mjs';
+import { catalog } from './sources.mjs';
+import { plan, sync } from './sync.mjs';
+import { PAGE, APP_CSS, APP_JS } from './ui.mjs';
+import { KIT_CSS, KIT_JS } from './kit.mjs';
+
+const SEC = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' };
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { ...SEC, 'Content-Type': 'application/json; charset=utf-8' } });
+// Só o Google Fonts vem de fora (Sora e JetBrains Mono, pedidas pelo CSS do kit). Nenhum script externo ou inline.
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+const FILES = {
+  '/': ['text/html', PAGE], '/app.css': ['text/css', APP_CSS, true], '/app.js': ['text/javascript', APP_JS, true],
+  '/kit.css': ['text/css', KIT_CSS, true], '/kit.js': ['text/javascript', KIT_JS, true],
+};
+const ROUTES = {
+  '/api/lists': async (az) => ({ account: az.account, lists: (await az.lists()).filter((l) => l.type === 'ip_cidr'), groups: catalog() }),
+  '/api/plan': plan,
+  '/api/sync': sync,
+};
+
+export async function handleRequest(request, { fetchImpl = fetch, pollMs } = {}) {
+  const { pathname } = new URL(request.url);
+  if (request.method === 'GET' && Object.hasOwn(FILES, pathname)) {
+    const [type, body, cache] = FILES[pathname];
+    return new Response(body, { headers: { ...SEC, 'Content-Type': `${type}; charset=utf-8`, 'Content-Security-Policy': CSP, ...(cache && { 'Cache-Control': 'max-age=300' }) } });
+  }
+  if (request.method === 'GET' && pathname === '/health') return json(200, { ok: true });
+  const fn = Object.hasOwn(ROUTES, pathname) ? ROUTES[pathname] : null;
+  if (!fn || request.method !== 'POST') return json(404, { error: text('notFound') });
+  // Header próprio: um site de terceiros não consegue enviá-lo sem CORS, que esta app não concede.
+  const token = request.headers.get('X-Azion-Token')?.trim() ?? '';
+  if (!/^[\w.-]{20,200}$/.test(token)) return json(401, { error: text('badToken') });
+  try {
+    const raw = await request.text();
+    if (raw.length > 10_000) return json(413, { error: text('tooLarge') });
+    const body = raw ? JSON.parse(raw) : {};
+    if (!body || typeof body !== 'object') return json(400, { error: text('badJson') });
+    return json(200, await fn(await connect(token, fetchImpl, { pollMs }), body, fetchImpl));
+  } catch (e) {
+    if (e instanceof SyntaxError) return json(400, { error: text('badJson') });
+    return json(e.status ?? 502, { error: e.name === 'TimeoutError' ? text('azionTimeout') : e.i18n ?? text('raw', { x: e.message }) });
+  }
+}
