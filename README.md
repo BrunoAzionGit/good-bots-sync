@@ -35,7 +35,7 @@ Tema claro/escuro e idioma (PT, EN, ES) ficam no cabeçalho. Os textos do servid
 
 ## Publicação
 
-No ar em https://0skzkaebcpc.map.azionedge.net (conta 7322u). Para publicar uma nova versão: `npm run deploy`. A propagação pode levar alguns minutos, e nesse tempo a URL alterna entre a versão nova e a antiga.
+No ar em https://indexbots.azion.app. Para publicar uma nova versão: `npm run deploy`. A propagação pode levar alguns minutos, e nesse tempo a URL alterna entre a versão nova e a antiga.
 
 O token vai no header `Authorization`: a plataforma remove headers `X-Azion-*` antes da Function. Uma regra redireciona HTTP para HTTPS.
 
@@ -129,3 +129,9 @@ As faixas de IP vêm de fontes públicas de terceiros. Elas podem mudar, estar i
 Revise a prévia antes de sincronizar. O uso da lista e os efeitos na sua conta são de sua responsabilidade. A Azion não se responsabiliza por bloqueios, liberações indevidas, indisponibilidade ou outros danos decorrentes do uso deste app.
 
 Google, Meta, TikTok e ByteDance são marcas de seus donos. Este app não tem vínculo com essas empresas nem é endossado por elas.
+
+## Licença
+
+[MIT](LICENSE). As fontes e o Azion Community Kit têm termos próprios: veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Para relatar uma falha de segurança, siga o [SECURITY.md](SECURITY.md).
