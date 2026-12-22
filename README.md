@@ -1,5 +1,7 @@
 # Good Bots Sync
 
+![Good Bots Sync em modo demo: escolha dos bots e prévia do sync](docs/good-bots-sync-demo.png)
+
 Busca os IPs publicados de Google, Meta e TikTok/ByteDance e mantém uma Network List da Azion em dia, em contas v4 e v6.
 Roda como página (local ou Azion Function) e como CLI, para agendar. Sem dependências, Node 21+.
 
